@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yeka Smart Cleansing Pro v12.0 Enterprise</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; overflow: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); }
+        .sidebar-item.active { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color: white; transform: translateX(8px); box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3); }
+        #map { height: 100%; border-radius: 2.5rem; border: 1px solid rgba(226, 232, 240, 0.8); }
+        .stat-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .stat-card:hover { transform: translateY(-6px); box-shadow: 0 25px 30px -5px rgb(0 0 0 / 0.08); }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 selection:bg-blue-500 selection:text-white">
+
+    <div id="lock" class="fixed inset-0 z-[10000] bg-slate-950 flex items-center justify-center p-6">
+        <div class="bg-white p-12 rounded-[3.5rem] shadow-2xl w-full max-w-md text-center border-b-[12px] border-blue-600 animate-in fade-in zoom-in duration-300">
+            <div class="w-24 h-24 bg-blue-600 rounded-3xl mx-auto mb-6 flex items-center justify-center shadow-2xl rotate-3">
+                <span class="text-white text-3xl font-black italic">የካ</span>
+            </div>
+            <h1 class="text-3xl font-black mb-1 text-slate-900 tracking-tight">Yeka Cleansing Hub</h1>
+            <p class="text-slate-400 mb-8 font-semibold text-sm uppercase tracking-wider">v12.0 የስልጠና እና የቁጥጥር ሞዱል</p>
+            <div class="space-y-4">
+                <input type="password" id="entry-pass" class="w-full p-5 bg-slate-50 border-2 border-slate-200 rounded-3xl text-center text-3xl font-black outline-none focus:border-blue-600 focus:bg-white transition-all" placeholder="••••">
+                <button onclick="unlock()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-3xl font-black text-xl shadow-xl shadow-blue-500/20 active:scale-95 transition-all">ደህንነቱ የተጠበቀ መግቢያ</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboard" class="hidden h-screen flex flex-col">
+        <header class="h-20 bg-white border-b border-slate-200 px-10 flex justify-between items-center z-50 shadow-sm">
+            <div class="flex items-center gap-4">
+                <span class="bg-blue-600 text-white px-3 py-1 rounded-lg mountaineer text-[10px] font-black italic tracking-widest">ENTERPRISE</span>
+                <h2 class="text-xl font-black text-slate-800 tracking-tight">የየካ ክፍለ ከተማ ፅዳት አስተዳደር <span class="text-blue-600 font-medium">| መቆጣጠሪያ</span></h2>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-100">
+                    <span class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
+                    <span class="text-[10px] font-black text-emerald-700 uppercase tracking-wider">Cloud Server Connected</span>
+                </div>
+                <button onclick="location.reload()" class="text-slate-400 font-bold hover:text-red-500 transition-all flex items-center gap-2">
+                    <span>ውጣ</span> 🚪
+                </button>
+            </div>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden">
+            <nav class="w-80 bg-white border-r border-slate-200 p-6 flex flex-col gap-2">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-4">ዲጂታል ሲስተም</p>
+                
+                <button onclick="switchTab('live-map', this)" class="sidebar-item active w-full flex items-center gap-4 p-4 rounded-2xl font-black text-slate-600 transition-all">
+                    <span class="text-xl">📍</span> የቀጥታ ክትትል
+                </button>
+                <button onclick="switchTab('staff-reg', this)" class="sidebar-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-slate-600 transition-all hover:bg-slate-50">
+                    <span class="text-xl">👥</span> ሰራተኛ መመዝገቢያ
+                </button>
+                <button onclick="switchTab('academy', this)" class="sidebar-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-slate-600 transition-all hover:bg-slate-50">
+                    <span class="text-xl">📚</span> የሰራተኞች አካዳሚ
+                </button>
+                <button onclick="switchTab('exam-center', this)" class="sidebar-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-slate-600 transition-all hover:bg-slate-50">
+                    <span class="text-xl">📝</span> ማጠቃለያ ፈተና (20)
+                </button>
+                <button onclick="switchTab('reports', this)" class="sidebar-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-slate-600 transition-all hover:bg-slate-50">
+                    <span class="text-xl">📊</span> የሪፖርት ማዕከል
+                </button>
+                
+                <div class="mt-auto p-5 bg-gradient-to-br from-slate-900 to-blue-950 rounded-[2rem] text-white relative overflow-hidden shadow-xl">
+                    <div class="relative z-10">
+                        <p class="text-[9px] font-black text-blue-400 uppercase tracking-wider mb-1">ስርዓቱን ያበለፀገው</p>
+                        <p class="text-base font-black italic">Alex (Yeka Cleansing)</p>
+                        <p class="text-[10px] text-slate-400 mt-2">© 2026 መብቱ የተጠበቀ ነው</p>
+                    </div>
+                    <div class="absolute -bottom-6 -right-6 text-7xl opacity-10">🛡️</div>
+                </div>
+            </nav>
+            <main class="flex-1 overflow-y-auto bg-slate-50 relative custom-scroll">
+                
+                <div id="tab-live-map" class="tab-content h-full p-8 relative">
+                    <div class="absolute top-12 left-12 right-12 z-[1000] flex gap-4 max-w-2xl">
+                        <input type="text" id="map-search" class="flex-1 p-5 glass rounded-3xl shadow-xl outline-none font-bold text-base border border-slate-200/50 focus:border-blue-500" placeholder="በስም ወይም በስልክ ሰራተኛን ይከታተሉ...">
+                        <button onclick="searchStaff()" class="bg-blue-600 text-white px-10 rounded-3xl font-black shadow-lg hover:bg-blue-700 transition-all">ፈልግ 🔍</button>
+                    </div>
+                    <div id="map"></div>
+                </div>
+
+                <div id="tab-staff-reg" class="tab-content hidden p-10 space-y-8">
+                    <div class="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-200">
+                        <h3 class="text-2xl font-black mb-6 flex items-center gap-3">👥 አዲስ ሰራተኛ / የፅዳት ኃይል ምዝገባ</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-400 uppercase ml-2">ሙሉ ስም</label>
+                                <input type="text" id="reg-name" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold outline-none focus:border-blue-600 focus:bg-white transition-all" placeholder="ለምሳሌ፡ ዮናስ ታደሰ">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-400 uppercase ml-2">ስልክ ቁጥር</label>
+                                <input type="text" id="reg-phone" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold outline-none focus:border-blue-600 focus:bg-white transition-all" placeholder="09...">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-400 uppercase ml-2">የተመደበበት ወረዳ</label>
+                                <select id="reg-wereda" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold outline-none focus:border-blue-600 focus:bg-white transition-all">
+                                    <option value="ወረዳ 6">ወረዳ 6 (አጎዛ ልዩ ቀጠና)</option>
+                                    <option value="ወረዳ 9">ወረዳ 9</option>
+                                    <option value="ወረዳ 11">ወረዳ 11</option>
+                                    <option value="ወረዳ 12">ወረዳ 12</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="registerNew()" class="mt-6 bg-blue-600 text-white px-10 py-4 rounded-2xl font-black shadow-lg hover:bg-blue-700 transition-all">መረጃ አስቀምጥ 💾</button>
+                    </div>
+
+                    <div class="bg-white rounded-[3rem] shadow-sm border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left" id="staff-table">
+                            <thead class="bg-slate-50 border-b border-slate-100">
+                                <tr>
+                                    <th class="p-6 text-[10px] font-black text-slate-400 uppercase">መለያ</th>
+                                    <th class="p-6 text-[10px] font-black text-slate-400 uppercase">ሙሉ ስም</th>
+                                    <th class="p-6 text-[10px] font-black text-slate-400 uppercase">ስልክ</th>
+                                    <th class="p-6 text-[10px] font-black text-slate-400 uppercase">የተመደበበት ወረዳ</th>
+                                    <th class="p-6 text-[10px] font-black text-slate-400 uppercase">አደረጃጀት ማሻሻያ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reg-body" class="font-bold text-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="tab-academy" class="tab-content hidden p-10 space-y-8">
+                    <div class="flex flex-col gap-2">
+                        <h3 class="text-3xl font-black text-slate-900 italic">📚 የየካ የፅዳት ባለሙያዎች ማሰልጠኛ አካዳሚ</h3>
+                        <p class="text-slate-500 font-medium">የማዘጋጃ ቤት የፅዳት ቴክኖሎጂዎችን እና ደረጃዎችን እዚህ ይማሩ።</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-200 space-y-4">
+                            <span class="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full text-xs font-black">ምዕራፍ 1</span>
+                            <h4 class="text-xl font-black text-slate-800">የደረቅ ቆሻሻ አያያዝ እና አወጋገድ ዘዴዎች</h4>
+                            <p class="text-slate-600 font-medium leading-relaxed text-sm">ቆሻሻን ከምንጩ መለየት (ባዮ-ዲግሬደብል እና የማይበሰብሱ) ለአካባቢ ጥበቃ ቁልፍ ስራ ነው። በየካ ክፍለ ከተማ ያሉ ልዩ ቀጠናዎች እንደ አጎዛ ያሉ ቦታዎች ላይ ቆሻሻን በአግባቡ ማሸግ እና በሰዓቱ ለትራንስፖርት ማዘጋጀት የፅዳት ሰራተኛው ዋነኛ ኃላፊነት ነው።</p>
+                        </div>
+                        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-200 space-y-4">
+                            <span class="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full text-xs font-black">ምዕራፍ 2</span>
+                            <h4 class="text-xl font-black text-slate-800">የደህንነት እና የጤና ጥበቃ መመሪያዎች (HSE)</h4>
+                            <p class="text-slate-600 font-medium leading-relaxed text-sm">በስራ ሰዓት ሙሉ የደህንነት አልባሳትን (ጓንት፣ የአፍ ጭንብል፣ አንጸባራቂ ጃኬት እና ከባድ ጫማዎችን) ማድረግ ግዴታ ነው። ስለታም እና አደገኛ የሕክምና ቆሻሻዎችን በሚያጋጥሙበት ጊዜ ልዩ መያዣ ባልዲዎችን መጠቀም እና ለተቆጣጣሪዎች በፍጥነት ሪፖርት ማድረግ ያስፈልጋል።</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-exam-center" class="tab-content hidden p-10 space-y-8">
+                    <div class="bg-gradient-to-r from-blue-600 to-indigo-700 p-8 rounded-[2.5rem] text-white flex justify-between items-center shadow-lg shadow-blue-600/10">
+                        <div>
+                            <h3 class="text-2xl font-black">📝 የማረጋገጫ ብቃት መመዘኛ ፈተና</h3>
+                            <p class="text-blue-100 font-medium text-sm mt-1">የባለሙያዎችን ብቃት ለማረጋገጥ የተዘጋጁ ሙሉ 20 የዕውቀት መመዘኛ ጥያቄዎች።</p>
+                        </div>
+                        <div class="bg-white/10 px-6 py-3 rounded-2xl font-black tracking-wider text-xl backdrop-blur-md">20 ጥያቄዎች</div>
+                    </div>
+
+                    <div class="bg-white p-10 rounded-[3rem] border border-slate-200 shadow-sm space-y-8">
+                        <div id="quiz-container" class="space-y-8">
+                            </div>
+                        <hr class="border-slate-100">
+                        <div class="flex justify-between items-center">
+                            <button onclick="gradeQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white px-12 py-5 rounded-2xl font-black text-lg shadow-xl shadow-blue-500/10 transition-all">ፈተናውን አጠናቅቅ ✔️</button>
+                            <div id="quiz-result" class="text-2xl font-black text-slate-800"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-reports" class="tab-content hidden p-10 space-y-8">
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <h3 class="text-3xl font-black italic text-slate-800">የዕለታዊ ስራ ሪፖርት ማዕከል</h3>
+                            <p class="text-slate-400 font-medium text-sm mt-1">የሰራተኞች የስምሪት መረጃ ኤክስፖርት ማድረጊያ ገጽ።</p>
+                        </div>
+                        <button onclick="downloadReport()" class="bg-emerald-600 text-white px-8 py-4 rounded-2xl font-black shadow-lg hover:bg-emerald-700 transition-all flex items-center gap-2">💾 ወደ Excel አውርድ</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="stat-card bg-white p-8 rounded-[2.5rem] border-b-8 border-blue-500 shadow-sm">
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">አጠቃላይ የፅዳት ኃይል</p>
+                            <h4 id="stat-total" class="text-5xl font-black text-slate-800 tracking-tighter">0</h4>
+                        </div>
+                        <div class="stat-card bg-white p-8 rounded-[2.5rem] border-b-8 border-emerald-500 shadow-sm">
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">የስምሪት ሁኔታ</p>
+                            <h4 class="text-4xl font-black text-emerald-600 tracking-tight">100% ንቁ</h4>
+                        </div>
+                        <div class="stat-card bg-white p-8 rounded-[2.5rem] border-b-8 border-orange-500 shadow-sm">
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">ልዩ ትኩረት የሚሻ ቀጠና</p>
+                            <h4 class="text-3xl font-black text-slate-800 tracking-tight">ወረዳ 6 (አጎዛ)</h4>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let staffList = JSON.parse(localStorage.getItem('yeka_pro_data')) || [];
+        let marker;
+
+        // የ20 የብቃት ጥያቄዎች ዳታቤዝ
+        const quizData = [
+            { q: "ቆሻሻን ከምንጩ መለየት ለምን ይጠቅማል?", a: ["መልሶ ለመጠቀም (Recycling) ያመቻል", "የቆሻሻ መኪናው ፍጥነት ለመጨመር", "የሰራተኞች ቁጥር ለመቀነስ"], c: 0 },
+            { q: "በስራ ሰዓት የግል ደህንነት መጠበቂያ አልባሳት (PPE) ማድረግ የማን ግዴታ ነው?", a: ["የማዘጋጃ ቤቱ ብቻ", "የእያንዳንዱ ሰራተኛ", "የነዋሪው ህዝብ ብቻ"], c: 1 },
+            { q: "የወረዳ 6 (አጎዛ) ልዩ ክልል ምን አይነት ቆሻሻ በብዛት የሚበዛበት ነው?", a: ["የኢንዱስትሪ ፈሳሽ", "የገበያና የደረቅ ቆሻሻ", "የኤሌክትሮኒክስ ቆሻሻ"], c: 1 },
+            { q: "ስለታም የህክምና ቆሻሻዎች የት መጣል አለባቸው?", a: ["ከተራ ደረቅ ቆሻሻ ጋር", "በልዩ ቢጫ ሳጥን (Safety Box)", "በቀጥታ መሬት ውስጥ በመቅበር"], c: 1 },
+            { q: "የላስቲክ ከረጢቶች ለመበስበስ ስንት ዓመት ሊፈጅባቸው ይችላል?", a: ["እስከ 5 ዓመት", "እስከ 20 ዓመት", "እስከ 400 ዓመት በላይ"], c: 2 },
+            { q: "የፅዳት ስራዎችን በካርታ የመከታተል ዋና ጥቅም ምንድነው?", a: ["የሰራተኛውን ደሞዝ ለመቀነስ", "ስምሪትን በፍትሃዊነት ለማሰራጨት", "የስልኩን አውታረ መረብ ለመፈተሽ"], c: 1 },
+            { q: "አደገኛ ኬሚካሎች በምን አይነት ባልዲ መሳይ እቃዎች ይሰበሰባሉ?", a: ["በቀይ መለያ ባላቸው", "በአረንጓዴ ባልዲ", "በማንኛውም ክፍት እቃ"], c: 0 },
+            { q: "በየካ ክፍለ ከተማ የቆሻሻ አሰባሰብን ውጤታማ ለማድረግ የትኛው ወሳኝ ነው?", a: ["የህዝብ ግንኙነት ብቻ", "የህዝብ ተሳትፎ እና የዲጂታል ክትትል", "የመኪናዎችን ቀለም መቀየር"], c: 1 },
+            { q: "የማይበሰብሱ ቆሻሻዎች የትኞቹ ናቸው?", a: ["የምግብ ትርፍራፊዎች", "ብርጭቆ እና ፕላስቲኮች", "የወረቀት ቅሪቶች"], c: 1 },
+            { q: "የቆሻሻ ማስተላለፊያ ጣቢያዎች (Transfer Stations) ጥቅም ምንድነው?", a: ["ቆሻሻን ለረጅም ጊዜ ለማከማቸት", "ቆሻሻን አቀናጅቶ ወደ ዋናው መጣያ ለመጫን", "ለሽያጭ ለማቅረብ"], c: 1 },
+            { q: "የጽዳት ሰራተኞች የስራ ሰዓት አክብሮት ለምን ይጠቅማል?", a: ["የከተማዋን ውበት በጠዋት ለመጠበቅ", "ለመኪናዎች መጨናነቅ", "ለንግድ ስራ ብቻ"], c: 0 },
+            { q: "ኦርጋኒክ (የሚበሰብሱ) ቆሻሻዎች ወደ ምን ሊቀየሩ ይችላሉ?", a: ["ወደ ፕላስቲክ", "ወደ ተፈጥሯዊ ማዳበሪያ (Compost)", "ወደ ብረት"], c: 1 },
+            { q: "በስራ ቦታ ላይ አደጋ ሲያጋጥም መጀመሪያ መደረግ ያለበት ምንድነው?", a: ["ስራውን መቀጠል", "ለተቆጣጣሪ ሪፖርት ማድረግና የመጀመሪያ እርዳታ ማግኘት", "ወደ ቤት መሄድ"], c: 1 },
+            { q: "የመንገድ ላይ የፅዳት ስራዎች መቼ ቢሰሩ ይመረጣል?", a: ["በትራፊክ መጨናነቅ ሰዓት", "በማለዳ ወይም በትራፊክ እንቅስቃሴ በሌለበት ሰዓት", "በቀትር ሰዓት"], c: 1 },
+            { q: "የከተማ ጽዳት አስተዳደር ዋና ዓላማ ምንድነው?", a: ["የነዋሪዎችን ጤና እና የከተማዋን ውበት መጠበቅ", "ቅጣት መሰብሰብ", "መኪናዎችን ማከራየት"], c: 0 },
+            { q: "በአቅራቢያዎ የፍሳሽ መስመር መፍሰስ ሲያጋጥም ምን ማድረግ ይገባል?", a: ["በአሸዋ መሸፈን", "ለሚመለከተው የውሃና ፍሳሽ ባለስልጣን በፍጥነት ማሳወቅ", "ማለፍ"], c: 1 },
+            { q: "የኢነርጂ ማገገሚያ (Waste-to-Energy) ማለት ምን ማለት ነው?", a: ["ቆሻሻን በማቃጠል ኃይል/ኤሌክትሪክ ማመንጨት", "ቆሻሻን በፀሐይ ማድረቅ", "ቆሻሻን መቅበር"], c: 0 },
+            { q: "ቆሻሻን በየቦታው ማቃጠል ምን ጉዳት አለው?", a: ["ምንም ጉዳት የለውም", "አየርን ይበክላል፣ የመသက်ገሻ በሽታ ያመጣል", "የአፈር ለምነት ይጨምራል"], c: 1 },
+            { q: "ከተማን የማፅዳት ስራ የማን ኃላፊነት ነው?", a: ["የመንግስት ብቻ", "የፅዳት ሰራተኞች ብቻ", "የመንግስት፣ የነዋሪው እና የባለድርሻ አካላት በጋራ"], c: 2 },
+            { q: "ይህ የይዘት መቆጣጠሪያ ሲስተም (v12) የተሰራው ለየትኛው ክፍለ ከተማ ነው?", a: ["ለቦሌ ክፍለ ከተማ", "ለየካ ክፍለ ከተማ", "ለቂርቆስ ክፍለ ከተማ"], c: 1 }
+        ];
+
+        function unlock() {
+            const p = document.getElementById('entry-pass').value;
+            if(p === "1111" || p === "2222") {
+                document.getElementById('lock').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                initMap();
+                updateUI();
+                renderQuiz();
+            } else { alert("የተሳሳተ የይለፍ ቃል!"); }
+        }
+
+        function initMap() {
+            if(!map) {
+                map = L.map('map', { zoomControl: false }).setView([9.035, 38.788], 13);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+                L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+                // የወረዳ 6 (አጎዛ) ልዩ ክልል ማሳያ በካርታው ላይ (Geofence Overlay)
+                L.circle([9.038, 38.795], {
+                    color: '#ef4444',
+                    fillColor: '#f87171',
+                    fillOpacity: 0.15,
+                    radius: 800
+                }).addTo(map).bindPopup("ወረዳ 6 - የአጎዛ ልዩ ክትትል ቀጠና");
+            }
+        }
+
+        function switchTab(tab, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            btn.classList.add('active');
+            if(tab === 'live-map') setTimeout(() => map.invalidateSize(), 300);
+        }
+
+        function registerNew() {
+            const name = document.getElementById('reg-name').value;
+            const phone = document.getElementById('reg-phone').value;
+            const wereda = document.getElementById('reg-wereda').value;
+
+            if(name && phone && wereda) {
+                const entry = {
+                    name, phone, wereda,
+                    lat: 9.035 + (Math.random() * 0.02 - 0.01),
+                    lng: 38.788 + (Math.random() * 0.02 - 0.01)
+                };
+                staffList.push(entry);
+                localStorage.setItem('yeka_pro_data', JSON.stringify(staffList));
+                updateUI();
+                
+                document.getElementById('reg-name').value = "";
+                document.getElementById('reg-phone').value = "";
+                alert("ባለሙያው በተሳካ ሁኔታ ተመዝግቧል!");
+            } else { alert("እባክዎ ሁሉንም መረጃዎች በትክክል ይሙሉ!"); }
+        }
+
+        function updateUI() {
+            const tbody = document.getElementById('reg-body');
+            tbody.innerHTML = "";
+            staffList.forEach((s, i) => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+                        <td class="p-6 text-slate-400">#EMP-0${i+1}</td>
+                        <td class="p-6 text-base font-bold text-slate-800">${s.name}</td>
+                        <td class="p-6 text-blue-600 font-mono">${s.phone}</td>
+                        <td class="p-6"><span class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs">${s.wereda}</span></td>
+                        <td class="p-6"><button onclick="deleteStaff(${i})" class="text-red-500 hover:text-red-700 font-bold transition-all">ሰርዝ 🗑️</button></td>
+                    </tr>
+                `;
+            });
+            document.getElementById('stat-total').innerText = staffList.length;
+        }
+
+        function deleteStaff(i) {
+            if(confirm("ይህንን ሰራተኛ ከሲስተሙ ላይ መሰረዝ ይፈልጋሉ?")) {
+                staffList.splice(i, 1);
+                localStorage.setItem('yeka_pro_data', JSON.stringify(staffList));
+                updateUI();
+            }
+        }
+
+        function searchStaff() {
+            const q = document.getElementById('map-search').value.toLowerCase();
+            const s = staffList.find(x => x.name.toLowerCase().includes(q) || x.phone.includes(q));
+            if(s) {
+                if(marker) map.removeLayer(marker);
+                marker = L.marker([s.lat, s.lng]).addTo(map)
+                    .bindPopup(`<div class='p-3 font-bold bg-white rounded-xl'><p class='text-sm text-blue-600'>📍 በስራ ላይ</p><p class='text-base mt-1'>${s.name}</p><p class='text-xs text-slate-400 font-medium'>${s.wereda}</p></div>`)
+                    .openPopup();
+                map.flyTo([s.lat, s.lng], 15);
+            } else { alert("ይህ ሰራተኛ በስምሪት ካርታው ላይ አልተገኘም!"); }
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = "";
+            quizData.forEach((q, qi) => {
+                let choicesHtml = "";
+                q.a.forEach((choice, ci) => {
+                    choicesHtml += `
+                        <label class="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer hover:bg-blue-50 hover:border-blue-300 transition-all font-bold">
+                            <input type="radio" name="question-${qi}" value="${ci}" class="w-5 h-5 text-blue-600">
+                            <span>${choice}</span>
+                        </label>
+                    `;
+                });
+                container.innerHTML += `
+                    <div class="space-y-3">
+                        <h5 class="text-lg font-black text-slate-800">${qi + 1}. ${q.q}</h5>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">${choicesHtml}</div>
+                    </div>
+                `;
+            });
+        }
+
+        function gradeQuiz() {
+            let score = 0;
+            quizData.forEach((q, qi) => {
+                const selected = document.querySelector(`input[name="question-${qi}"]:checked`);
+                if(selected && parseInt(selected.value) === q.c) {
+                    score++;
+                }
+            });
+            const percent = Math.round((score / quizData.length) * 100);
+            const resultDiv = document.getElementById('quiz-result');
+            resultDiv.innerHTML = `የፈተና ውጤት፡ <span class="text-blue-600">${score}/${quizData.length}</span> (${percent}%)`;
+            alert(`ፈተናው ተጠናቋል! ውጤትዎ፡ ${score}/${quizData.length} ነው`);
+        }
+
+        function downloadReport() {
+            if(staffList.length === 0) { alert("የሚወርድ ምንም አይነት የሰራተኛ መረጃ የለም!"); return; }
+            const ws = XLSX.utils.json_to_sheet(staffList);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Staff_Report");
+            XLSX.writeFile(wb, "Yeka_Cleansing_Report_2026.xlsx");
+        }
+    </script>
+</body>
+</html>
